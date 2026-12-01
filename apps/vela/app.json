@@ -34,7 +34,7 @@
     },
     "android": {
       "package": "app.ether.vela",
-      "versionCode": 2086
+      "versionCode": 2087
     },
     "web": {
       "output": "single",
