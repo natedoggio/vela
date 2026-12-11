@@ -33,6 +33,8 @@ export interface Shortcuts {
   seekForward: number;
   seekBy(seconds: number): void;
   stepBlocked?: boolean;
+  /** The picture's view is only kept through a reveal (stage-input.ts); Select on it does nothing. */
+  stageKept?: boolean;
   volumeBy(delta: number): void;
   toggleMute(): void;
   toggleInfo(): void;

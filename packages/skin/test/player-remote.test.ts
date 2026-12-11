@@ -185,6 +185,43 @@ test('a second arrow steps as soon as the native timeline has focus', () => {
   }
 });
 
+test('Select on the picture view kept through a reveal neither toggles nor wakes', () => {
+  setTvHostFacts({ tvFocus: 'system', tvKeyboard: false, pressFocus: true });
+  try {
+    const kept = recorder(true);
+    remotePress('select', { ...kept.actions, stageKept: true }, PICTURE_TEST_ID);
+    expect(kept.calls).toEqual([]);
+    // Without a hold the picture still wins over a visibility flag a render behind.
+    const behind = recorder(true);
+    remotePress('select', behind.actions, PICTURE_TEST_ID);
+    expect(behind.calls).toEqual(['toggle', 'wake:toggle']);
+  } finally {
+    setTvHostFacts({ tvFocus: 'none', tvKeyboard: false });
+  }
+});
+
+test('a second press on the held picture view steps again during the reveal', () => {
+  setTvHostFacts({ tvFocus: 'system', tvKeyboard: false, pressFocus: true });
+  try {
+    for (const [eventType, delta] of [['left', -15], ['right', 5]] as const) {
+      const hidden = recorder(false);
+      const first = { eventType, eventKeyAction: 1, focus: PICTURE_TEST_ID };
+      const firstDecision = routePressFocusEvent(first, hidden.actions, null, null, 0);
+      expect(firstDecision.owner).toBe('picture');
+
+      // The controls are up and the timeline is mounted, but focus is still on the held view.
+      const shown = recorder(true);
+      const timeline = { focused: false, disabled: false, step: (value: number) => shown.calls.push(`timeline:${value}`) };
+      const second = routePressFocusEvent(first, shown.actions, timeline, firstDecision.handoff, 130);
+      expect(second.owner).toBe('picture');
+      expect(second.handoff).toBe(firstDecision.handoff);
+      expect(shown.calls).toEqual([delta, 'wake:timeline']);
+    }
+  } finally {
+    setTvHostFacts({ tvFocus: 'none', tvKeyboard: false });
+  }
+});
+
 test('a stale React scrubber focus cannot claim a picture or control press', () => {
   setTvHostFacts({ tvFocus: 'system', tvKeyboard: false, pressFocus: true });
   try {

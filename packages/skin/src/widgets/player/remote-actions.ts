@@ -58,7 +58,9 @@ export function remotePress(type: string, actions: Shortcuts, focus?: string): v
   const picture = onPicture(focus, actions.visible);
   switch (type) {
     case 'select':
-      if (picture) {
+      // The picture's view kept through a reveal (stage-input.ts) stands in for the timeline:
+      // Select there does nothing.
+      if (picture && !actions.stageKept) {
         actions.togglePlay();
         actions.wake('toggle');
       }
@@ -83,7 +85,7 @@ export function remotePress(type: string, actions: Shortcuts, focus?: string): v
 const STEP_HANDOFF_MS = 180;
 
 export type StepHandoff = { until: number };
-export type RemoteTimeline = { focused: boolean; disabled: boolean; step(direction: -1 | 1): void };
+export type RemoteTimeline = { focused: boolean; disabled: boolean; step(direction: -1 | 1): void; focus?(): void };
 
 /** Own completed directions on press-focus hosts and cancel a handoff on other viewer input. */
 export function routePressFocusEvent(

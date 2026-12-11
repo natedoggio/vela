@@ -39,6 +39,8 @@ interface Props {
   disabled: boolean;
   routeFocused?: boolean;
   remoteTimeline: RefObject<RemoteTimeline | null>;
+  /** The timeline gained or lost focus. */
+  onFocusChange?(focused: boolean): void;
   liveScrubSeek?: boolean;
   onSeek(seconds: number): void;
   /** Dragging or stepping: the chrome stays up meanwhile. */
@@ -52,10 +54,11 @@ interface Props {
   live?: { label(seconds: number): string; color: string; atEdge: boolean };
 }
 
-export function Scrubber({ look, view, seekBack, seekForward, disabled, routeFocused, remoteTimeline, onSeek, onActive, thumbnail, preferred, stepFrom, live, liveScrubSeek }: Props) {
+export function Scrubber({ look, view, seekBack, seekForward, disabled, routeFocused, remoteTimeline, onFocusChange, onSeek, onActive, thumbnail, preferred, stepFrom, live, liveScrubSeek }: Props) {
   const say = (seconds: number) => (live ? live.label(seconds) : timecode(seconds));
   const claim = useFocusClaim(preferred);
   const box = useRef<ComponentRef<typeof View>>(null);
+  const focusTarget = useRef<ComponentRef<typeof Pressable> & { requestTVFocus?(): void }>(null);
   const gesture = useRef<ScrubGesture | null>(null);
   const [target, setTarget] = useState<number | null>(null);
   const [held, setHeld] = useState<{ seconds: number; at: number } | null>(null);
@@ -190,7 +193,7 @@ export function Scrubber({ look, view, seekBack, seekForward, disabled, routeFoc
 
   useLayoutEffect(() => {
     if (!usesPressFocus) return;
-    const target = { focused, disabled: remoteDisabled || duration <= 0, step };
+    const target = { focused, disabled: remoteDisabled || duration <= 0, step, focus: () => focusTarget.current?.requestTVFocus?.() };
     remoteTimeline.current = target;
     return () => {
       if (remoteTimeline.current === target) remoteTimeline.current = null;
@@ -254,6 +257,7 @@ export function Scrubber({ look, view, seekBack, seekForward, disabled, routeFoc
       onResponderTerminate={cancelGesture}
     >
       <Pressable
+        ref={focusTarget}
         accessibilityRole="adjustable"
         accessibilityLabel={msg('ui.playbackPosition')}
         accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(shown), text: say(shown) }}
@@ -273,9 +277,11 @@ export function Scrubber({ look, view, seekBack, seekForward, disabled, routeFoc
         onFocus={() => {
           if (REMOTE_TRACE) traceRemoteEntry({ src: 'js-scrubber', focused: true });
           setFocused(true);
+          onFocusChange?.(true);
         }}
         onBlur={() => {
           if (REMOTE_TRACE) traceRemoteEntry({ src: 'js-scrubber', focused: false });
+          onFocusChange?.(false);
           if (usesPressFocus) stopRepeat();
           setFocused(false);
           if (stepTarget.current !== null) commit(stepTarget.current);

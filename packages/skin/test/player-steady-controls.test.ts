@@ -1,5 +1,7 @@
 // The player's controls skip a redraw that only moved the clock, and only that.
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { sameControls, type ControlProps } from '../src/widgets/player/steady-controls';
 import type { PlayerView } from '../src/widgets/player/present';
 import type { PlayerChromeState } from '../src/widgets/player/context';
@@ -27,6 +29,20 @@ test('anything the controls show draws them', () => {
   expect(sameControls(a, props({ seek: () => {} }))).toBe(false);
   expect(sameControls(a, props({ state: state({ plan: { sessionId: 's2' } } as never) }))).toBe(false);
   expect(sameControls(a, props({ state: state({ pendingQualityId: 'path:x' }) }))).toBe(false);
+});
+
+test('the chrome hands the controls no callback made anew on each redraw', () => {
+  // An inline function prop would differ on every clock tick and defeat sameControls on every platform.
+  const chrome = readFileSync(join(import.meta.dir, '../src/widgets/player/chrome.tsx'), 'utf8');
+  const start = chrome.indexOf('<BottomBar ');
+  const element = chrome.slice(start, chrome.indexOf('/>', start));
+  expect(start).toBeGreaterThan(-1);
+  expect(element).toContain('onTimelineFocus={steady.timelineFocus}');
+  expect(element).not.toMatch(/=\{\s*(\([^)]*\)|[A-Za-z_]\w*)\s*=>/);
+  expect(element).not.toMatch(/=\{\s*function\b/);
+  const steadyCallback = () => {};
+  expect(sameControls(props({ onTimelineFocus: steadyCallback }), props({ onTimelineFocus: steadyCallback }))).toBe(true);
+  expect(sameControls(props({ onTimelineFocus: () => {} }), props({ onTimelineFocus: () => {} }))).toBe(false);
 });
 
 test('a live picture and the chapter strip always draw', () => {
